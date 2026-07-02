@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 mod cuda_runtime;
-mod rpc_protocol;
 mod session;
 mod shm_manager;
 mod vsock_listener;

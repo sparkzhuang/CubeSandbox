@@ -1,5 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -Wall -Wextra -O2 -fPIC -shared
+CFLAGS  += -I../../proto
 LDFLAGS ?= -Wl,-soname,libcube-gpu.so \
            -Wl,--version-script=libcube_gpu_symbols.ld \
            -Wl,--exclude-libs,ALL \

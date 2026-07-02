@@ -7,6 +7,13 @@ use tracing::{info, error};
 
 use crate::cuda_runtime::CudaRuntime;
 use crate::shm_manager::ShmManager;
+use crate::vsock_listener::{
+    CUBE_GPU_RPC_MAGIC, CUBE_GPU_FLAG_RESPONSE, CUBE_GPU_API_SESSION_INIT,
+    CUBE_GPU_API_MALLOC, CUBE_GPU_API_FREE, CUBE_GPU_API_MEMCPY,
+    CUBE_GPU_API_MODULE_LOAD, CUBE_GPU_API_MODULE_GET_FUNC,
+    CUBE_GPU_API_LAUNCH_KERNEL, CUBE_GPU_API_STREAM_CREATE,
+    CUBE_GPU_API_STREAM_SYNC, CUBE_GPU_API_DEVICE_SYNC,
+};
 
 pub struct Session {
     pub handle: u64,
@@ -58,16 +65,16 @@ impl SessionManager {
         session_handle: &mut Option<u64>,
     ) -> (crate::vsock_listener::RpcHeader, Vec<u8>) {
         match hdr.api_id {
-            0 => self.handle_session_init(hdr, payload, session_handle),
-            10 => self.handle_malloc(hdr, payload, session_handle),
-            11 => self.handle_free(hdr, payload, session_handle),
-            12 => self.handle_memcpy(hdr, payload, session_handle),
-            23 => self.handle_launch_kernel(hdr, payload, session_handle),
-            30 => self.handle_stream_create(hdr, payload, session_handle),
-            32 => self.handle_stream_sync(hdr, payload, session_handle),
-            33 => self.handle_device_sync(hdr, payload, session_handle),
-            20 => self.handle_module_load(hdr, payload, session_handle),
-            22 => self.handle_module_get_func(hdr, payload, session_handle),
+            CUBE_GPU_API_SESSION_INIT => self.handle_session_init(hdr, payload, session_handle),
+            CUBE_GPU_API_MALLOC => self.handle_malloc(hdr, payload, session_handle),
+            CUBE_GPU_API_FREE => self.handle_free(hdr, payload, session_handle),
+            CUBE_GPU_API_MEMCPY => self.handle_memcpy(hdr, payload, session_handle),
+            CUBE_GPU_API_LAUNCH_KERNEL => self.handle_launch_kernel(hdr, payload, session_handle),
+            CUBE_GPU_API_STREAM_CREATE => self.handle_stream_create(hdr, payload, session_handle),
+            CUBE_GPU_API_STREAM_SYNC => self.handle_stream_sync(hdr, payload, session_handle),
+            CUBE_GPU_API_DEVICE_SYNC => self.handle_device_sync(hdr, payload, session_handle),
+            CUBE_GPU_API_MODULE_LOAD => self.handle_module_load(hdr, payload, session_handle),
+            CUBE_GPU_API_MODULE_GET_FUNC => self.handle_module_get_func(hdr, payload, session_handle),
             _ => self.make_error_response(hdr, 1),
         }
     }
@@ -422,7 +429,7 @@ impl SessionManager {
             magic: CUBE_GPU_RPC_MAGIC,
             version: 1,
             api_id: req.api_id,
-            flags: 0x80,
+            flags: CUBE_GPU_FLAG_RESPONSE,
             request_id: req.request_id,
             session_id: req.session_id,
             payload_len,

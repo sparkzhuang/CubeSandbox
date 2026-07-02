@@ -189,8 +189,6 @@ impl Config {
         if let Some(anno) = anno.get(ANNO_VIRTIOFS) {
             virtiofs = Utils::anno_to_obj::<Vec<VirtioFs>>(anno)?;
         }
-        let extra_kernel_params = if let Some(params) = anno.get(ANNO_VM_KERNEL_CMDLINE_APPEND) {
-
         let gpu = if let Some(gpu_anno) = anno.get(ANNO_GPU) {
             Some(Utils::anno_to_obj::<GpuConfig>(gpu_anno)?)
         } else {

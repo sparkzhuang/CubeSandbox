@@ -160,7 +160,7 @@ Handle tables use dynamic arrays with mutex protection. Memory pointers (`vptr_e
 ```
 vsock_listener accepts connection
   │
-  ├── Parse 32-byte RPC header
+  ├── Parse 40-byte RPC header
   ├── Extract api_id, session_id, payload_len, flags
   ├── Read payload (or note SHM_DATA flag)
   │
@@ -214,7 +214,7 @@ This design means the daemon does not need to link against CUDA at compile time 
 #### 3.1 Wire Format
 
 ```
-┌─────────────────────── RPC Header (32 bytes) ───────────────────────┐
+┌─────────────────────── RPC Header (40 bytes) ───────────────────────┐
 │ magic (4B) │ version (4B) │ api_id (4B) │ flags (4B)               │
 │ request_id (8B)          │ session_id (8B)                          │
 │ payload_len (4B)         │ status (4B)                              │
@@ -251,7 +251,7 @@ This design means the daemon does not need to link against CUDA at compile time 
 
 #### 3.3 Why Custom Binary Protocol Instead of gRPC
 
-vsock is a byte-stream transport without HTTP/2 framing. gRPC requires HTTP/2, which would need a bridging layer over vsock. For our scenario — a fixed set of CUDA APIs with simple request/response patterns — a custom binary protocol is lighter weight and lower latency. The 32-byte header parses with a single memcpy into a struct.
+vsock is a byte-stream transport without HTTP/2 framing. gRPC requires HTTP/2, which would need a bridging layer over vsock. For our scenario — a fixed set of CUDA APIs with simple request/response patterns — a custom binary protocol is lighter weight and lower latency. The 40-byte header parses with a single memcpy into a struct.
 
 ### 4. Shared Memory Channel (IVSHMEM)
 
@@ -384,7 +384,7 @@ The tradeoff: no compute unit isolation — a compute-heavy kernel from one sand
 
 ### Why Custom Protocol over vsock
 
-The vsock transport provides reliable, ordered byte streams. gRPC over vsock would require an HTTP/2 framing layer. For a fixed set of ~15 CUDA APIs with simple request/response semantics, a 32-byte header + flat payload is simpler, faster to parse, and has lower per-call overhead.
+The vsock transport provides reliable, ordered byte streams. gRPC over vsock would require an HTTP/2 framing layer. For a fixed set of ~15 CUDA APIs with simple request/response semantics, a 40-byte header + flat payload is simpler, faster to parse, and has lower per-call overhead.
 
 ### Kernel Parameter Serialization in cuLaunchKernel
 
