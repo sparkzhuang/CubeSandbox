@@ -1,0 +1,110 @@
+name: Rust PR Checks
+
+# Lightweight Rust quality gate for the three Rust components (agent/, CubeShim/,
+# hypervisor/). Runs on every pull request that touches Rust code.
+#
+# What it checks (per component):
+#   1. cargo fmt --check   - formatting
+#   2. cargo clippy        - lint (deny warnings)
+#   3. cargo test --lib    - unit tests only (no integration / VM tests)
+#
+# Run the same checks locally, e.g. for the agent component:
+#   cd agent
+#   make src/version.rs && cargo check -p protocols   # only agent needs generated sources
+#   cargo fmt --all -- --check
+#   cargo clippy --workspace --all-targets --locked -- -D warnings
+#   cargo test --workspace --lib --locked --no-fail-fast
+#
+# Each component is an independent Cargo workspace (there is no repo-root workspace),
+# so they are checked in parallel via a matrix. No release builds, no kernel builds,
+# no integration tests - this gate is intentionally fast.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'agent/**'
+      - 'CubeShim/**'
+      - 'hypervisor/**'
+      - '.github/workflows/rust-pr-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust-checks:
+    name: Rust checks (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Toolchain channels mirror each component's committed rust-toolchain.toml;
+          # hypervisor has no toolchain file, so it builds on stable.
+          - component: agent
+            directory: agent
+            toolchain: '1.89'
+          - component: CubeShim
+            directory: CubeShim
+            toolchain: '1.77.2'
+          - component: hypervisor
+            directory: hypervisor
+            toolchain: stable
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust toolchain (${{ matrix.toolchain }})
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --component clippy,rustfmt,rust-src
+          rustup default "$TOOLCHAIN"
+          cargo --version
+          rustc --version
+          rustfmt --version
+          cargo clippy --version
+        env:
+          TOOLCHAIN: ${{ matrix.toolchain }}
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ matrix.directory }}
+
+      # The agent component consumes generated sources that are not checked in:
+      #   - src/version.rs          (from src/version.rs.in, via the Makefile)
+      #   - libs/protocols/src/*.rs (emitted by the protocols crate build.rs / ttrpc-codegen)
+      # fmt and clippy fail until those files exist, so generate them first. CubeShim and
+      # hypervisor need no code generation.
+      - name: Generate agent sources
+        if: matrix.directory == 'agent'
+        shell: bash
+        run: |
+          set -euo pipefail
+          make src/version.rs
+          [ -f libs/protocols/src/agent.rs ] || cargo check -p protocols
+
+      - name: cargo fmt --check
+        shell: bash
+        run: cargo fmt --all -- --check
+
+      - name: cargo clippy
+        shell: bash
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: cargo test (unit tests)
+        shell: bash
+        run: cargo test --workspace --lib --locked --no-fail-fast
