@@ -53,7 +53,15 @@ func Select(selCtx *selctx.SelectorCtx) (nodes *node.Node, err error) {
 		return nil, err
 	}
 
-	return selCtx.LeastRandomSelect(config.GetConfig().Scheduler.PrioritySelectNum), nil
+	// priority_select_num only narrows the scored candidate pool. When scoring is
+	// unconfigured that window degenerates to result[0:1], i.e. always the first
+	// node by NodeID order until it hits a resource wall. Select across the full
+	// filtered candidate set instead so placement spreads evenly. See issue #573.
+	selectNum := config.GetConfig().Scheduler.PrioritySelectNum
+	if len(scheduler.score) == 0 {
+		selectNum = -1
+	}
+	return selCtx.LeastRandomSelect(selectNum), nil
 }
 
 func shouldSkipBackoffForTemplate(selCtx *selctx.SelectorCtx) bool {
