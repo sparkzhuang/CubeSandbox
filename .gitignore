@@ -51,3 +51,6 @@ __pycache__
 /tests
 
 web/tsconfig.tsbuildinfo
+
+# Local git worktrees for parallel feature work
+.worktrees/
